@@ -1,126 +1,455 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+# Real-Time Incident Monitoring & Alerting Platform
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+A backend application built using NestJS, Node.js, TypeScript, PostgreSQL, Redis, and BullMQ to monitor operational events from multiple applications, evaluate configurable rules, automatically create incidents, and process notifications asynchronously.
 
-## Description
+## 1. Project Overview
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+The Incident Monitoring & Alerting Platform provides centralized monitoring for multiple applications and services.
 
-## Project setup
+It receives operational events, validates and stores them, evaluates configurable monitoring rules, and automatically generates incidents when predefined thresholds are reached.
 
-```bash
-$ npm install
+Notifications are processed asynchronously using Redis and BullMQ to ensure efficient event processing.
+
+### Key Features
+
+- Event ingestion from multiple services.
+- Event payload validation.
+- Idempotent event processing to prevent duplicate records.
+- Configurable monitoring rules.
+- Automatic incident generation based on event thresholds.
+- Incident acknowledgement and resolution.
+- Prevention of duplicate active incidents.
+- Dashboard statistics and monitoring.
+- Asynchronous notification processing.
+- Automated testing using Jest.
+- Docker and Docker Compose support.
+
+## 2. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Node.js | Backend runtime |
+| TypeScript | Programming language |
+| NestJS | Backend framework |
+| PostgreSQL | Relational database |
+| TypeORM | Database ORM |
+| Redis | Queue storage |
+| BullMQ | Background job processing |
+| Jest | Unit and integration testing |
+| Docker | Application containerization |
+| Docker Compose | Multi-container management |
+
+## 3. System Architecture
+
+```text
+       Payment Service
+       Authentication Service
+       API Service
+              |
+              |
+              v
+      NestJS Backend API
+              |
+              v
+       Event Validation
+              |
+              v
+       Idempotency Check
+              |
+              v
+       PostgreSQL
+              |
+              v
+       Rule Evaluation
+              |
+       +------+------+
+       |             |
+   Threshold      Threshold
+   Not Reached    Reached
+       |             |
+       |             v
+       |       Create Incident
+       |             |
+       |             v
+       |       Notification Job
+       |             |
+       |             v
+       |        Redis Queue
+       |             |
+       |             v
+       |       BullMQ Worker
+       |             |
+       |             v
+       |       Send Notification
+       |
+       v
+   Continue Monitoring
 ```
 
-## Compile and run the project
+## 4. Database Entities
 
-```bash
-# development
-$ npm run start
+The application uses PostgreSQL with the following primary tables:
 
-# watch mode
-$ npm run start:dev
+### Events
 
-# production mode
-$ npm run start:prod
+Stores all incoming operational events.
+
+| Column | Description |
+|---|---|
+| id | Unique database ID |
+| eventId | Unique event identifier |
+| service | Source application/service |
+| eventType | Type of operational event |
+| severity | Event severity |
+| message | Event description |
+| metadata | Additional JSON metadata |
+| occurredAt | Event occurrence timestamp |
+| createdAt | Database insertion timestamp |
+
+### Rules
+
+Stores configurable monitoring rules.
+
+| Column | Description |
+|---|---|
+| id | Unique rule ID |
+| service | Service name |
+| eventType | Event type to monitor |
+| thresholdCount | Minimum event count |
+| timeWindowSeconds | Evaluation time window |
+| incidentSeverity | Severity of generated incident |
+| enabled | Rule enabled/disabled status |
+| createdAt | Creation timestamp |
+| updatedAt | Last update timestamp |
+
+### Incidents
+
+Stores automatically generated incidents.
+
+| Column | Description |
+|---|---|
+| id | Unique database ID |
+| incidentId | Unique incident identifier |
+| ruleId | Triggered rule reference |
+| service | Affected service |
+| severity | Incident severity |
+| status | OPEN / ACKNOWLEDGED / RESOLVED |
+| createdAt | Incident creation timestamp |
+| acknowledgedAt | Acknowledgement timestamp |
+| resolvedAt | Resolution timestamp |
+
+### Incident Events
+
+Maps incidents to the events that triggered them.
+
+- incidentId
+- eventId
+
+## 5. Configurable Monitoring Rules
+
+The application supports configurable rules stored in PostgreSQL.
+
+Initial rules:
+
+| Service | Event Type | Threshold | Time Window | Incident Severity |
+|---|---|---:|---:|---|
+| payment-service | PAYMENT_FAILURE | 5 | 60 seconds | CRITICAL |
+| authentication-service | LOGIN_FAILURE | 10 | 60 seconds | HIGH |
+| api-service | HIGH_LATENCY | 5 | 60 seconds | WARNING |
+
+### Rule Evaluation Logic
+
+1. Receive a new event.
+2. Find enabled rules matching its service and event type.
+3. Count matching events within the configured time window.
+4. Compare the count with the configured threshold.
+5. If the threshold is reached, check for an existing active incident.
+6. Create a new incident if no active incident exists.
+7. Associate the triggering events with the incident.
+8. Add a notification job to BullMQ.
+
+## 6. API Documentation
+
+Base URL:
+
+```text
+http://localhost:3000/api
 ```
 
-## Run tests
+### Event Management
 
-```bash
-# unit tests
-$ npm run test
+#### POST /api/events
 
-# e2e tests
-$ npm run test:e2e
+Receives operational events from external applications.
 
-# test coverage
-$ npm run test:cov
+Request:
+
+```json
+{
+  "eventId": "evt-10001",
+  "service": "payment-service",
+  "eventType": "PAYMENT_FAILURE",
+  "severity": "CRITICAL",
+  "message": "Payment gateway request failed",
+  "metadata": {
+    "gateway": "example-gateway"
+  },
+  "occurredAt": "2026-12-01T10:15:00.000Z"
+}
 ```
 
-## Deployment
+Features:
+- Validates incoming payload.
+- Prevents duplicate event ingestion.
+- Persists valid events.
+- Evaluates matching monitoring rules.
+- Automatically creates incidents when thresholds are reached.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Rule Management
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | /api/rules | Create a monitoring rule |
+| GET | /api/rules | Retrieve all rules |
+| PATCH | /api/rules/:id | Update an existing rule |
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+Example POST /api/rules:
+
+```json
+{
+  "service": "payment-service",
+  "eventType": "PAYMENT_FAILURE",
+  "thresholdCount": 5,
+  "timeWindowSeconds": 60,
+  "incidentSeverity": "CRITICAL",
+  "enabled": true
+}
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Incident Management
 
-## Observability
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | /api/incidents | Retrieve all incidents |
+| GET | /api/incidents/:id | Retrieve incident details |
+| PATCH | /api/incidents/:id/acknowledge | Acknowledge an incident |
+| PATCH | /api/incidents/:id/resolve | Resolve an incident |
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+Incident lifecycle:
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
+```text
+OPEN
+  |
+  v
+ACKNOWLEDGED
+  |
+  v
+RESOLVED
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+Business rules:
+- Prevent duplicate active incidents for the same rule and service.
+- Only OPEN incidents can be acknowledged.
+- RESOLVED incidents cannot be acknowledged.
+- A new threshold breach after resolution can generate a new incident.
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+### Dashboard Statistics
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+#### GET /api/dashboard/stats
 
-## Resources
+Returns aggregated monitoring statistics.
 
-Check out a few resources that may come in handy when working with NestJS:
+Response includes:
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+- Total number of events received.
+- Event count grouped by severity.
+- Number of active incidents.
+- Number of resolved incidents.
+- Most frequently failing service.
+- List of recent incidents.
 
-## Support
+## 7. Asynchronous Notification Processing
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Redis and BullMQ are used to process notifications in the background.
 
-## Stay in touch
+Workflow:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+1. An incident is created.
+2. A notification job is added to the BullMQ queue.
+3. Redis stores the queued job.
+4. A background worker picks up the job.
+5. The worker processes the notification.
+6. Failed jobs can be retried using configured retry policies.
 
-## License
+This approach prevents notification processing from blocking the event ingestion API.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+## 8. Project Setup
+
+### Prerequisites
+
+Install the following:
+
+- Node.js 20.11 or later (compatible with your NestJS version).
+- npm
+- PostgreSQL
+- Redis
+- Docker (optional)
+
+### Clone Repository
+
+```bash
+git clone git@github.com:Nidhipatel2419/incident-monitoring-and-alerting-app-be.git
+
+cd <project-folder>
+```
+
+### Install Dependencies
+
+```bash
+npm install
+```
+
+### Environment Configuration
+
+Create a `.env` file in the project root.
+
+```env
+PORT=3000
+
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=your_password
+DATABASE_NAME=incident_monitoring
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+```
+
+Configure additional environment variables according to your application configuration.
+
+### Start PostgreSQL
+
+Create the database:
+
+```sql
+CREATE DATABASE incident_monitoring;
+```
+
+### Start Redis
+
+If Redis is installed locally:
+
+```bash
+redis-server
+```
+
+Alternatively, use Docker:
+
+```bash
+docker run -d \
+  --name incident-redis \
+  -p 6379:6379 \
+  redis:7
+```
+
+### Run Application
+
+Development:
+
+```bash
+npm run start:dev
+```
+
+Production:
+
+```bash
+npm run build
+
+npm run start:prod
+```
+
+## 9. Docker Setup
+
+Build and start application services:
+
+```bash
+docker compose up --build
+```
+
+Stop services:
+
+```bash
+docker compose down
+```
+
+Note: Configure PostgreSQL, Redis, and application services in `docker-compose.yml`.
+
+## 10. Testing
+
+Run unit tests:
+
+```bash
+npm run test
+```
+
+Run tests in watch mode:
+
+```bash
+npm run test:watch
+```
+
+Run test coverage:
+
+```bash
+npm run test:cov
+```
+
+### Important Test Scenarios
+
+- Valid event ingestion.
+- Invalid event payload rejection.
+- Duplicate event prevention.
+- Rule creation and updating.
+- Rule threshold evaluation.
+- Event time-window validation.
+- Automatic incident creation.
+- Prevention of duplicate active incidents.
+- Incident acknowledgement and resolution.
+- Dashboard statistics calculation.
+- Notification retry handling.
+
+## 11. HTTP Status Codes
+
+| Status Code | Description |
+|---|---|
+| 200 | Successful request |
+| 201 | Resource successfully created |
+| 400 | Invalid request payload |
+| 404 | Resource not found |
+| 409 | Conflict or invalid state transition |
+| 500 | Internal server error |
+
+## 12. Future Enhancements
+
+- Email and Slack notification integrations.
+- Real-time dashboard updates using WebSockets.
+- Role-based access control.
+- Incident assignment to engineers.
+- Advanced filtering and pagination.
+- Historical event analytics.
+- Configurable notification channels.
+- Monitoring and health-check endpoints.
+
+---
+
+**Project:** Real-Time Incident Monitoring & Alerting Platform
+
+**Framework:** NestJS
+
+**Database:** PostgreSQL
+
+**Queue:** Redis + BullMQ
+
+**Testing:** Jest
